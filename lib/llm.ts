@@ -9,7 +9,7 @@ export const provider = (): Provider => (process.env.LLM_PROVIDER === "gemini" ?
 
 export const modelName = () =>
   provider() === "gemini"
-    ? (process.env.GEMINI_MODEL ?? "gemini-2.5-flash")
+    ? (process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite")
     : (process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5");
 
 let claude: Anthropic | undefined;
