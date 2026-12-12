@@ -1,11 +1,11 @@
 # TradeRadar MVP
 
-Dashboard de señales por velas japonesas: Binance (velas cerradas) → indicadores → Claude + reglas RAG → Neon → Telegram.
+Dashboard de señales por velas japonesas: Binance (velas cerradas) → indicadores → Claude o Gemini + reglas RAG → Neon → Telegram.
 
 ## Flujo
 `/api/cron` (EventBridge, cierre de vela) o `POST /api/analyze` → `lib/pipeline.ts`:
 1. `lib/market.ts` + `lib/indicators.ts`: velas cerradas, ATR%, volume_ratio (vs. 20 velas previas), soporte/resistencia.
-2. `lib/analyze.ts`: Claude con salida estructurada (`lib/schema.ts`); `sanitize` fija metadata/ATR/volumen/deep link desde los datos y descarta señales incoherentes.
+2. `lib/analyze.ts` + `lib/llm.ts`: Claude (por defecto) o Gemini (`LLM_PROVIDER=gemini`) con salida JSON estructurada (`lib/schema.ts`); `sanitize` fija metadata/ATR/volumen/deep link desde los datos y descarta señales incoherentes.
 3. `lib/db.ts`: inserta en Neon (`db/schema.sql`), una fila por vela (idempotente).
 4. `lib/notify.ts`: alerta Telegram si confianza ≥ `ALERT_MIN_CONFIDENCE`.
 

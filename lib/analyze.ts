@@ -1,14 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { SignalSchema, type MarketData, type Signal } from "./schema";
 import { SYSTEM_PROMPT, buildUserMessage } from "./prompt";
 import { retrieveRules } from "./rag";
 import { deepLink } from "./deeplink";
-
-const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5";
-
-let client: Anthropic | undefined;
-const getClient = () => (client ??= new Anthropic());
+import { generateSignal } from "./llm";
 
 export function noSignal(market: MarketData, reason: string): Signal {
   return {
@@ -78,17 +72,13 @@ export function sanitize(signal: Signal, market: MarketData): Signal {
 
 export async function analyze(market: MarketData): Promise<Signal> {
   const rules = await retrieveRules();
-  const response = await getClient().messages.parse({
-    model: MODEL,
-    max_tokens: 2000,
-    // Latencia: esfuerzo bajo; el patrón es mecánico (reglas explícitas + indicadores).
-    output_config: { effort: "low", format: zodOutputFormat(SignalSchema) },
-    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: buildUserMessage(rules, market) }],
-  });
-
-  if (response.stop_reason === "refusal" || !response.parsed_output) {
-    return noSignal(market, "El motor no devolvió una señal válida para esta ventana.");
+  let parsed: Signal | null;
+  try {
+    parsed = await generateSignal(SYSTEM_PROMPT, buildUserMessage(rules, market));
+  } catch (e) {
+    if (e instanceof SyntaxError) parsed = null; // JSON malformado del modelo
+    else throw e;
   }
-  return sanitize(response.parsed_output, market);
+  if (!parsed) return noSignal(market, "El motor no devolvió una señal válida para esta ventana.");
+  return sanitize(parsed, market);
 }
